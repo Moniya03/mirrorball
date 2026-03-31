@@ -1,0 +1,170 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/lib/db/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MediaType {
+  MOVIE
+  TV
+}
+
+enum WatchStatus {
+  PLAN_TO_WATCH
+  WATCHING
+  COMPLETED
+  ON_HOLD
+  DROPPED
+}
+
+enum ReviewVisibility {
+  PRIVATE
+  FRIENDS
+  PUBLIC
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  image     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  watchlist   WatchlistEntry[]
+  ratings     Rating[]
+  reviews     Review[]
+  moodLogs    MoodLog[]
+  suggestions SuggestionLog[]
+}
+
+model TitleRef {
+  id           String    @id @default(cuid())
+  tmdbId       Int
+  mediaType    MediaType
+  title        String
+  posterPath   String?
+  releaseDate  DateTime?
+  genres       Json?
+  overview     String?
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  watchlistEntries WatchlistEntry[]
+  ratings          Rating[]
+  reviews          Review[]
+
+  @@unique([tmdbId, mediaType])
+}
+
+model WatchlistEntry {
+  id         String      @id @default(cuid())
+  userId     String
+  titleRefId String
+  status     WatchStatus
+  priority   Int?
+  notes      String?
+  addedAt    DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  user  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title TitleRef @relation(fields: [titleRefId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, titleRefId])
+  @@index([userId, status, updatedAt])
+}
+
+model Rating {
+  id         String   @id @default(cuid())
+  userId     String
+  titleRefId String
+  score      Decimal  @db.Decimal(2, 1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title TitleRef @relation(fields: [titleRefId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, titleRefId])
+  @@index([titleRefId])
+}
+
+model Review {
+  id         String           @id @default(cuid())
+  userId     String
+  titleRefId String
+  text       String
+  spoiler    Boolean          @default(false)
+  visibility ReviewVisibility @default(PRIVATE)
+  sentiment  String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  user  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title TitleRef @relation(fields: [titleRefId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, titleRefId])
+  @@index([titleRefId])
+}
+
+model MoodLog {
+  id        String   @id @default(cuid())
+  userId    String
+  moodTag   String
+  moodText  String?
+  intensity Int
+  context   String?
+  tags      Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model OutboxEvent {
+  id             String    @id @default(cuid())
+  aggregateType  String
+  aggregateId    String
+  eventType      String
+  payload        Json
+  status         String    @default("PENDING")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime?
+  lastError      String?
+  idempotencyKey String    @unique
+  createdAt      DateTime  @default(now())
+}
+
+/// Phase 4+ only. Placeholder for future worker extraction.
+model SyncState {
+  id           String    @id @default(cuid())
+  userId       String
+  sink         String
+  lastEventId  String?
+  lastSyncedAt DateTime?
+  version      Int       @default(1)
+
+  @@unique([userId, sink])
+}
+
+model SuggestionLog {
+  id        String   @id @default(cuid())
+  userId    String
+  request   Json
+  response  Json
+  model     String
+  latencyMs Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

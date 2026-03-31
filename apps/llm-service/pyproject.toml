@@ -1,0 +1,16 @@
+[project]
+name = "mirrorball-llm-service"
+version = "0.1.0"
+description = "FastAPI microservice for mood-based suggestions"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "pydantic[dotenv]",
+  "httpx",
+  "python-dotenv",
+]
+
+[tool.uvicorn]
+factory = true
+app = "app.main:create_app"
